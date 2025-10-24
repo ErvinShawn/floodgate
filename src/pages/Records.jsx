@@ -40,20 +40,7 @@ const Records = () => {
           </ResponsiveContainer>
         </div>
 
-        {/* Actual Data Chart */}
-        <div className="chart-card">
-          <h2>Actual Levels</h2>
-          <ResponsiveContainer width="100%" height={300}>
-            <LineChart data={actualData}>
-              <CartesianGrid strokeDasharray="3 3" />
-              <XAxis dataKey="month" />
-              <YAxis />
-              <Tooltip />
-              <Legend />
-              <Line type="monotone" dataKey="level" stroke="#82ca9d" activeDot={{ r: 8 }} />
-            </LineChart>
-          </ResponsiveContainer>
-        </div>
+       
       </div>
     </div>
   );
