@@ -18,43 +18,67 @@ const Home = () => {
     const [forecastMsg, setForecastMsg] = useState('Balance');
     const [predictedValue, setPredictedValue] = useState('—');
     const [aiInsight, setAiInsight] = useState('Awaiting data...');
-    const [chartData, setChartData] = useState([
-        { month: 'May', value: 420 },
-        { month: 'Jun', value: 460 },
-        { month: 'Jul', value: 490 },
-        { month: 'Aug', value: 510 },
-        { month: 'Sep', value: 540 },
-    ]);
+    const [chartData, setChartData] = useState([]); // Empty initially
+    const [csvFile, setCsvFile] = useState(null);
+    const [loading, setLoading] = useState(false);
 
-    // Simulate forecast (will be replaced by backend call)
-    const handlePredict = () => {
-        const randomPred = Math.floor(500 + Math.random() * 100);
+    const BACKEND_URL = 'http://localhost:8000';
 
-        setPredictedValue(randomPred);
-        setForecastMsg(
-            randomPred > 550 ? 'Flood' : randomPred < 480 ? 'Famine' : 'Balance'
-        );
-        setAiInsight(
-            randomPred > 550
-                ? 'High activity ahead — proceed cautiously.'
-                : randomPred < 480
-                    ? 'Low performance expected — conserve resources.'
-                    : 'Stable trend — steady growth anticipated.'
-        );
-
-        // Append predicted point
-        setChartData((prev) => [
-            ...prev,
-            { month: 'Oct (Pred)', value: randomPred, predicted: true }
-        ]);
-    };
-
-    // Mock file upload (CSV)
+   
     const handleCSVUpload = (e) => {
         const file = e.target.files[0];
         if (file) {
-            // later you’ll parse CSV and send to backend
+            setCsvFile(file);
             setAiInsight(`Uploaded file: ${file.name}. Ready for prediction.`);
+        }
+    };
+
+    
+    const handlePredict = async () => {
+        setLoading(true);
+        try {
+            let response;
+            if (mode === 'business') {
+                if (!csvFile) {
+                    alert('Please upload a CSV file first.');
+                    setLoading(false);
+                    return;
+                }
+                const formData = new FormData();
+                formData.append('file', csvFile);
+
+                response = await fetch(`${BACKEND_URL}/predict/business`, {
+                    method: 'POST',
+                    body: formData,
+                });
+            } else {
+                if (!stockName) {
+                    alert('Please enter a stock symbol.');
+                    setLoading(false);
+                    return;
+                }
+                const formData = new FormData();
+                formData.append('symbol', stockName);
+
+                response = await fetch(`${BACKEND_URL}/predict/stock`, {
+                    method: 'POST',
+                    body: formData,
+                });
+            }
+
+            const data = await response.json();
+
+            // Update state with backend response
+            setPredictedValue(data.forecast_value);
+            setForecastMsg(data.trend);
+            setAiInsight(data.ai_insight);
+            setChartData(data.chart_data); // Use chart data from backend
+
+        } catch (err) {
+            console.error(err);
+            alert('Error predicting. Check backend connection.');
+        } finally {
+            setLoading(false);
         }
     };
 
@@ -66,13 +90,25 @@ const Home = () => {
             <div className="mode-switch">
                 <button
                     className={mode === 'business' ? 'active' : ''}
-                    onClick={() => setMode('business')}
+                    onClick={() => {
+                        setMode('business');
+                        setChartData([]); // Clear chart when switching modes
+                        setPredictedValue('—');
+                        setForecastMsg('Balance');
+                        setAiInsight('Awaiting data...');
+                    }}
                 >
                     Business Forecast
                 </button>
                 <button
                     className={mode === 'stocks' ? 'active' : ''}
-                    onClick={() => setMode('stocks')}
+                    onClick={() => {
+                        setMode('stocks');
+                        setChartData([]); // Clear chart when switching modes
+                        setPredictedValue('—');
+                        setForecastMsg('Balance');
+                        setAiInsight('Awaiting data...');
+                    }}
                 >
                     Stock Forecast
                 </button>
@@ -96,8 +132,12 @@ const Home = () => {
                         />
                     </>
                 )}
-                <button className="predict-btn" onClick={handlePredict}>
-                    Run Prediction
+                <button 
+                    className="predict-btn" 
+                    onClick={handlePredict}
+                    disabled={loading}
+                >
+                    {loading ? 'Loading...' : 'Run Prediction'}
                 </button>
             </div>
 
@@ -123,50 +163,66 @@ const Home = () => {
             <div className="chart-container">
                 <h2>Trend Overview</h2>
 
-                <ResponsiveContainer width="100%" height={350}>
-                    <LineChart data={chartData}>
-                        <CartesianGrid strokeDasharray="3 3" />
-                        <XAxis dataKey="month" />
-                        <YAxis />
-                        <Tooltip />
-                        <Legend />
+                {chartData.length === 0 ? (
+                    <div style={{ 
+                        height: '350px', 
+                        display: 'flex', 
+                        alignItems: 'center', 
+                        justifyContent: 'center',
+                        background: '#f9fafb',
+                        borderRadius: '8px',
+                        color: '#6b7280'
+                    }}>
+                        <p>No data yet. Run a prediction to see the trend.</p>
+                    </div>
+                ) : (
+                    <ResponsiveContainer width="100%" height={350}>
+                        <LineChart data={chartData}>
+                            <CartesianGrid strokeDasharray="3 3" />
+                            <XAxis dataKey="month" />
+                            <YAxis />
+                            <Tooltip />
+                            <Legend />
 
-                        {/* Actual Line (all except predicted point) */}
-                        <Line
-                            type="monotone"
-                            data={chartData.slice(0, chartData.length - 1)}
-                            dataKey="value"
-                            stroke="#2563EB"
-                            strokeWidth={3}
-                            dot={{ r: 5 }}
-                            activeDot={{ r: 7 }}
-                            name="Actual"
-                        />
-
-                        {/* Predicted Segment (last point) */}
-                        <Line
-                            type="monotone"
-                            data={chartData.slice(chartData.length - 2)}
-                            dataKey="value"
-                            stroke="#F59E0B"
-                            strokeWidth={3}
-                            strokeDasharray="5 5"
-                            dot={{ r: 8, fill: '#F59E0B' }}
-                            name="Predicted"
-                        />
-
-                        {/* Optional: highlight last predicted point with a label */}
-                        {chartData[chartData.length - 1].predicted && (
-                            <ReferenceDot
-                                x={chartData[chartData.length - 1].month}
-                                y={chartData[chartData.length - 1].value}
-                                r={6}
-                                fill="#F59E0B"
-                                label="Forecast"
+                            {/* Actual Line (all except predicted point) */}
+                            <Line
+                                type="monotone"
+                                data={chartData.filter(d => !d.predicted)}
+                                dataKey="value"
+                                stroke="#2563EB"
+                                strokeWidth={3}
+                                dot={{ r: 5 }}
+                                activeDot={{ r: 7 }}
+                                name="Actual"
                             />
-                        )}
-                    </LineChart>
-                </ResponsiveContainer>
+
+                            {/* Predicted Segment (connecting last actual to prediction) */}
+                            {chartData.some(d => d.predicted) && (
+                                <Line
+                                    type="monotone"
+                                    data={chartData.slice(chartData.length - 2)}
+                                    dataKey="value"
+                                    stroke="#F59E0B"
+                                    strokeWidth={3}
+                                    strokeDasharray="5 5"
+                                    dot={{ r: 8, fill: '#F59E0B' }}
+                                    name="Predicted"
+                                />
+                            )}
+
+                            {/* Highlight last predicted point */}
+                            {chartData[chartData.length - 1]?.predicted && (
+                                <ReferenceDot
+                                    x={chartData[chartData.length - 1].month}
+                                    y={chartData[chartData.length - 1].value}
+                                    r={6}
+                                    fill="#F59E0B"
+                                    label="Forecast"
+                                />
+                            )}
+                        </LineChart>
+                    </ResponsiveContainer>
+                )}
             </div>
         </div>
     );
