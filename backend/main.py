@@ -7,9 +7,10 @@ import yfinance as yf
 import requests
 import json
 from typing import List, Dict
+import os
 
-# Set your Gemini API key
-GEMINI_KEY = "AIzaSyD0aE4WSVcN5yrXbtN0uWZO_H_hsXCrRwE"
+
+GEMINI_KEY = os.getenv("GEMINI_KEY", "")
 GEMINI_URL = f"https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash-exp:generateContent?key={GEMINI_KEY}"
 
 app = FastAPI()
